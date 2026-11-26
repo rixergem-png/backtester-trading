@@ -1,6 +1,6 @@
 # Backtester de estrategias de trading
 
-![tests](https://github.com/rixergem-png/backtester-trading/actions/workflows/ci.yml/badge.svg)
+![tests](https://github.com/rixergem-png/backtester-trading/actions/workflows/ci.yml/badge.svg) ![coverage](https://img.shields.io/badge/coverage-99%25-brightgreen) ![mutation](https://img.shields.io/badge/mutation_score_core-92%25-brightgreen)
 
 > **EN:** A small, tested backtesting engine in Python/pandas. Compares trading strategies on real Binance candles (or synthetic data), with fees, no look-ahead bias, and standard risk metrics. **Simulation only — no real money.**
 
@@ -45,6 +45,19 @@ Ojo: elegir el 5 % porque fue el mejor en estos datos es **sobreajuste**. Habrí
 - **Métricas de riesgo**, no solo de rentabilidad.
 - **Estrategias intercambiables** con una interfaz común (`Protocol`): añadir una nueva es escribir un método `senales()`.
 - **Datos reales o sintéticos:** API pública de Binance (sin clave, con caché diaria) o un generador reproducible para tests y demo.
+
+## Calidad medida
+
+| Medida | Valor | Cómo reproducirlo |
+|---|---|---|
+| Tests | 35, sin red (Binance sustituida por un doble de prueba) | `pytest -q` |
+| Cobertura | 99,5 %, el CI falla por debajo del 90 % | `pytest --cov` |
+| Mutation testing, núcleo (`motor`, `estrategias`) | **268/290 (92 %)** | `mutmut run && mutmut results` |
+| Mutation testing, total | 500/684 (73 %) | ídem |
+
+**La lección:** con **99 % de cobertura** el mutation testing solo detectaba el **61 %** de los fallos inyectados. Cobertura significa "esta línea se ejecutó", no "este resultado se comprobó". Sobrevivían, por ejemplo, cambiar el signo de la rentabilidad de una operación que sigue abierta al final, o que el stop-loss saltara con `<` en vez de `<=`. Los tests de `tests/test_exactos.py` comprueban cada métrica y cada borde **con valores calculados a mano** (el RSI, contra una implementación de Wilder escrita aparte en el test).
+
+**Lo que sigue sin detectarse:** en el núcleo, 22 mutantes equivalentes (no pueden cambiar el resultado, p. ej. el día 0 nunca hay posición) o textos de error; fuera del núcleo, textos de la CLI, formato de la tabla y estilo del gráfico.
 
 ## Métricas
 
@@ -91,7 +104,7 @@ src/backtester/
   estrategias.py  mantener, cruce de medias, RSI, stop-loss
   motor.py        simulación, comisiones y métricas
   cli.py          comparación, tabla y gráfico
-tests/            pytest (13 tests), CI en GitHub Actions
+tests/            pytest (35 tests), cobertura ≥ 90 % y CI en GitHub Actions
 ```
 
 ---

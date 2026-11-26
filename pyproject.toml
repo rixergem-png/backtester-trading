@@ -7,7 +7,7 @@ requires-python = ">=3.11"
 dependencies = ["pandas>=2", "numpy>=1.26", "matplotlib>=3.8"]
 
 [project.optional-dependencies]
-dev = ["pytest>=8"]
+dev = ["pytest>=8", "pytest-cov>=5", "mutmut>=3"]
 
 [project.scripts]
 backtester = "backtester.cli:main"
@@ -22,3 +22,15 @@ where = ["src"]
 [tool.pytest.ini_options]
 pythonpath = ["src"]
 testpaths = ["tests"]
+
+[tool.coverage.run]
+source = ["backtester"]
+omit = ["*/__main__.py"]
+
+[tool.coverage.report]
+fail_under = 90
+show_missing = true
+
+[tool.mutmut]
+paths_to_mutate = ["src/backtester/"]
+pytest_add_cli_args_test_selection = ["tests/"]
