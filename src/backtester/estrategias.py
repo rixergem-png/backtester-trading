@@ -83,6 +83,41 @@ class ReversionRSI:
         return pd.Series(salida, index=precios.index)
 
 
+@dataclass
+class ConStopLoss:
+    """Envuelve otra estrategia y le añade un stop-loss.
+
+    Si el cierre cae más de `porcentaje` desde el precio de entrada, sale.
+    Tras saltar el stop no vuelve a entrar hasta que la estrategia base dé
+    señal de salida y luego otra de entrada (evita recomprar justo al día siguiente).
+    """
+
+    base: Estrategia
+    porcentaje: float = 0.10  # 0.10 = 10 %
+
+    @property
+    def nombre(self) -> str:
+        return f"{self.base.nombre} + stop {self.porcentaje:.0%}"
+
+    def senales(self, precios: pd.DataFrame) -> pd.Series:
+        if not 0 < self.porcentaje < 1:
+            raise ValueError("El stop-loss debe estar entre 0 y 1 (p. ej. 0.10 = 10 %)")
+        base = self.base.senales(precios)
+        cierres = precios["close"]
+        posicion, entrada, bloqueado, salida = 0, 0.0, False, []
+        for senal, precio in zip(base, cierres):
+            if senal == 0:
+                bloqueado = False  # la base salió: el stop deja de bloquear
+            if posicion == 0 and senal == 1 and not bloqueado:
+                posicion, entrada = 1, precio  # se opera en la vela siguiente, a un precio ≈ este cierre
+            elif posicion == 1 and senal == 0:
+                posicion = 0
+            elif posicion == 1 and precio <= entrada * (1 - self.porcentaje):
+                posicion, bloqueado = 0, True  # salta el stop
+            salida.append(posicion)
+        return pd.Series(salida, index=precios.index)
+
+
 ESTRATEGIAS = {
     "mantener": ComprarYMantener,
     "cruce": CruceMedias,

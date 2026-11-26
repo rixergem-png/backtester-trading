@@ -9,17 +9,17 @@ import argparse
 from pathlib import Path
 
 from .datos import descargar_binance, generar_sinteticos
-from .estrategias import ComprarYMantener, CruceMedias, ReversionRSI
+from .estrategias import ComprarYMantener, ConStopLoss, CruceMedias, ReversionRSI
 from .motor import Resultado, ejecutar
 
 
 def tabla(resultados: list[Resultado]) -> str:
-    cab = f"{'Estrategia':<26}{'Retorno':>10}{'CAGR':>9}{'Máx. DD':>10}{'Sharpe':>8}{'Ops':>5}{'Acierto':>9}{'Invertido':>11}"
+    cab = f"{'Estrategia':<34}{'Retorno':>10}{'CAGR':>9}{'Máx. DD':>10}{'Sharpe':>8}{'Ops':>5}{'Acierto':>9}{'Invertido':>11}"
     filas = [cab, "-" * len(cab)]
     for r in sorted(resultados, key=lambda r: -r.metricas["sharpe"]):
         m = r.metricas
         filas.append(
-            f"{r.estrategia:<26}{m['retorno_total']:>10.1%}{m['cagr']:>9.1%}{m['max_drawdown']:>10.1%}"
+            f"{r.estrategia:<34}{m['retorno_total']:>10.1%}{m['cagr']:>9.1%}{m['max_drawdown']:>10.1%}"
             f"{m['sharpe']:>8.2f}{m['operaciones']:>5.0f}{m['acierto']:>9.0%}{m['tiempo_invertido']:>11.0%}"
         )
     return "\n".join(filas)
@@ -51,12 +51,15 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--intervalo", default="1d")
     ap.add_argument("--capital", type=float, default=1_000.0)
     ap.add_argument("--comision", type=float, default=0.001)
+    ap.add_argument("--stop", type=float, help="añade versiones con stop-loss (p. ej. 0.05 = 5 %%)")
     ap.add_argument("--grafico", type=Path, help="guardar gráfico PNG en esta ruta")
     args = ap.parse_args(argv)
 
     precios = generar_sinteticos() if args.demo else descargar_binance(args.simbolo, args.intervalo)
     origen = "datos sintéticos" if args.demo else f"{args.simbolo} {args.intervalo} (Binance)"
     estrategias = [ComprarYMantener(), CruceMedias(20, 50), ReversionRSI(14, 30, 70)]
+    if args.stop:
+        estrategias += [ConStopLoss(CruceMedias(20, 50), args.stop), ConStopLoss(ReversionRSI(14, 30, 70), args.stop)]
     resultados = [ejecutar(precios, e, args.capital, args.comision) for e in estrategias]
 
     print(f"{origen}: {precios.index[0]:%Y-%m-%d} → {precios.index[-1]:%Y-%m-%d} · "

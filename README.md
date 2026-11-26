@@ -12,13 +12,31 @@
 
 | Estrategia | Retorno | CAGR | Máx. drawdown | Sharpe | Operaciones | Acierto | Tiempo invertido |
 |---|---:|---:|---:|---:|---:|---:|---:|
+| Cruce de medias 20/50 + stop 5 % | 66,1 % | 20,4 % | −25,6 % | 0,84 | 11 | 55 % | 46 % |
 | Cruce de medias 20/50 | 31,8 % | 10,6 % | −31,3 % | 0,49 | 11 | 55 % | 51 % |
 | Comprar y mantener | −2,6 % | −1,0 % | −53,0 % | 0,21 | 1 | 0 % | 100 % |
 | RSI 14 (30/70) | −3,0 % | −1,1 % | −30,6 % | 0,13 | 5 | 60 % | 46 % |
+| RSI 14 (30/70) + stop 5 % | −33,2 % | −13,7 % | −35,9 % | −1,08 | 5 | 0 % | 3 % |
 
 Capital inicial 1.000 USD, comisión 0,1 % por operación.
 
 **Lectura:** en este periodo el cruce de medias ganó sobre todo **evitando caídas** (drawdown −31 % frente a −53 %), estando invertido solo la mitad del tiempo. Es un solo activo y un solo periodo: no demuestra que la estrategia funcione en general (ver *Limitaciones*).
+
+## Mi aporte: stop-loss
+
+Regla: *si una compra cae más de un X % desde el precio de entrada, vendo*. Está implementado como un **envoltorio** (`ConStopLoss`) que se pone encima de cualquier estrategia; tras saltar, no recompra hasta que la estrategia base dé una señal nueva.
+
+Barrido sobre BTCUSDT (mismo periodo):
+
+| Base | Sin stop | Stop 5 % | Stop 10 % | Stop 15 % |
+|---|---:|---:|---:|---:|
+| Cruce de medias 20/50 | 31,8 % | **66,1 %** | 33,0 % | 18,6 % |
+| RSI 14 (30/70) | −3,0 % | −33,2 % | −40,7 % | −14,2 % |
+| Comprar y mantener | −2,6 % | −6,0 % | −13,0 % | −2,6 % |
+
+**Lo que enseña:** el stop-loss **ayuda a las estrategias de tendencia** (cruce de medias: corta rápido las entradas falsas) y **destroza las de reversión** (RSI compra precisamente cuando el precio cae; un stop la saca justo antes del rebote). Un mismo "truco de gestión de riesgo" puede ser bueno o malo según la lógica de la estrategia.
+
+Ojo: elegir el 5 % porque fue el mejor en estos datos es **sobreajuste**. Habría que confirmarlo en otro periodo u otros activos.
 
 ## Qué hace bien
 
@@ -44,6 +62,7 @@ Capital inicial 1.000 USD, comisión 0,1 % por operación.
 - **Comprar y mantener:** referencia. Toda estrategia debería compararse con ella.
 - **Cruce de medias (20/50):** comprado mientras la media de 20 días esté por encima de la de 50.
 - **Reversión RSI (14, 30/70):** compra cuando el RSI baja de 30 (sobreventa) y vende cuando supera 70.
+- **Stop-loss (envoltorio):** se combina con cualquiera de las anteriores. El stop se comprueba con el precio de cierre (sin movimientos dentro del día).
 
 ## Uso
 
@@ -52,7 +71,7 @@ python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
 
 python -m backtester --demo                                  # datos sintéticos, sin red
-python -m backtester --simbolo BTCUSDT --grafico docs/btc.png
+python -m backtester --simbolo BTCUSDT --stop 0.05 --grafico docs/btc.png
 python -m backtester --simbolo ETHUSDT --intervalo 4h --comision 0.002
 pytest -q
 ```
@@ -69,10 +88,10 @@ pytest -q
 ```
 src/backtester/
   datos.py        Binance (con caché) y datos sintéticos
-  estrategias.py  mantener, cruce de medias, RSI
+  estrategias.py  mantener, cruce de medias, RSI, stop-loss
   motor.py        simulación, comisiones y métricas
   cli.py          comparación, tabla y gráfico
-tests/            pytest (10 tests), CI en GitHub Actions
+tests/            pytest (13 tests), CI en GitHub Actions
 ```
 
 ---

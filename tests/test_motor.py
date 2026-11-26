@@ -75,3 +75,42 @@ def test_rsi_compra_en_sobreventa_y_vende_en_sobrecompra():
     senal = ReversionRSI(periodo=5).senales(precios_de(caida + subida))
     assert senal.iloc[25] == 1   # tras la caída, comprado
     assert senal.iloc[-1] == 0   # tras la subida fuerte, fuera
+
+
+def test_stop_loss_sale_al_perder_el_porcentaje():
+    from backtester.estrategias import ConStopLoss
+
+    # Entra a 100, cae a 89 (−11 %): con stop del 10 % debe salir ese día.
+    p = precios_de([100, 95, 89, 85, 90])
+    senal = ConStopLoss(ComprarYMantener(), 0.10).senales(p)
+    assert list(senal) == [1, 1, 0, 0, 0]
+
+
+def test_stop_loss_no_recompra_hasta_nueva_senal():
+    from backtester.estrategias import ConStopLoss
+
+    class Fija:
+        nombre = "fija"
+
+        def __init__(self, valores):
+            self.valores = valores
+
+        def senales(self, precios):
+            return pd.Series(self.valores, index=precios.index)
+
+    p = precios_de([100, 80, 85, 90, 95, 100])
+    # La base sigue en 1 tras el stop: no recompra; cuando la base sale y vuelve, sí.
+    senal = ConStopLoss(Fija([1, 1, 1, 0, 1, 1]), 0.10).senales(p)
+    assert list(senal) == [1, 0, 0, 0, 1, 1]
+
+
+def test_stop_loss_valida_porcentaje_y_no_anticipa():
+    from backtester.estrategias import ConStopLoss
+
+    with pytest.raises(ValueError):
+        ConStopLoss(ComprarYMantener(), 1.5).senales(precios_de([1, 2, 3]))
+    p = generar_sinteticos(n=200)
+    alterado = p.copy()
+    alterado.iloc[150:, alterado.columns.get_loc("close")] *= 0.2
+    est = ConStopLoss(CruceMedias(5, 20), 0.05)
+    pd.testing.assert_series_equal(ejecutar(p, est).capital.iloc[:150], ejecutar(alterado, est).capital.iloc[:150])
